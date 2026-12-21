@@ -1,0 +1,54 @@
+name: Weekly digest email
+
+# Monday 09:00 IST = 03:30 UTC. GitHub cron is always UTC.
+# Dry run by default, scheduled runs included. Real sends need BOTH the repo
+# variable NBTF_SEND set to "true" AND (for manual runs) dry_run unticked.
+on:
+  schedule:
+    - cron: "30 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build only, do not send"
+        type: boolean
+        default: true
+
+concurrency:
+  group: weekly-email
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install deps
+        run: pip install -r requirements.txt
+
+      - name: Send weekly digest (strict-AND gate)
+        env:
+          MAILERLITE_API_KEY: ${{ secrets.MAILERLITE_API_KEY }}
+          MAILERLITE_GROUP_ID: ${{ secrets.MAILERLITE_GROUP_ID }}
+          NBTF_FROM_EMAIL: ${{ vars.NBTF_FROM_EMAIL }}
+          NBTF_SITE_URL: ${{ vars.NBTF_SITE_URL }}
+          NBTF_POSTAL_ADDRESS: ${{ vars.NBTF_POSTAL_ADDRESS }}
+          # 0 = send for real. Anything else = dry run.
+          NBTF_DRY_RUN: ${{ (vars.NBTF_SEND == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)) && '0' || '1' }}
+        run: python3 send_weekly.py
+
+      - name: Upload built digest (dry-run artifact)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: digest-html
+          path: digest_out.html
+          if-no-files-found: ignore

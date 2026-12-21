@@ -1,0 +1,18 @@
+site/
+digest_out.html
+__pycache__/
+*.pyc
+.venv/
+
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+credentials*.json
+*.pem
+*.key
+token*.json
+.claude/settings.local.json
+
+# Wrangler (Cloudflare) local cache: can pin an account ID
+.wrangler/
